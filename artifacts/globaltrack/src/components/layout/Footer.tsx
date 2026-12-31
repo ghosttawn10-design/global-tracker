@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { useGetSettings } from "@workspace/api-client-react";
 import { Globe2, Mail, MapPin, Phone, Truck, ArrowRight } from "lucide-react";
+import { useSecretAdminAccess } from "@/hooks/use-secret-admin-access";
 
 export function Footer() {
   const { data: settings } = useGetSettings({
@@ -8,6 +9,7 @@ export function Footer() {
   });
 
   const year = new Date().getFullYear();
+  const secretAdmin = useSecretAdminAccess();
   const companyName = settings?.companyName || "GlobalTrack Logistique";
 
   return (
@@ -15,9 +17,14 @@ export function Footer() {
       <div className="container max-w-screen-xl px-4 md:px-6 mx-auto py-12 md:py-16">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-1 space-y-4">
-            <Link href="/" className="flex items-center gap-2.5" aria-label={companyName}>
+            <Link
+              href="/"
+              className="relative inline-flex items-center gap-2.5"
+              aria-label={companyName}
+              {...secretAdmin.bind}
+            >
               {(settings as any)?.logoUrl ? (
-                <img src={(settings as any).logoUrl} alt="" className="h-8 w-8 object-contain shrink-0" />
+                <img src={(settings as any).logoUrl} alt="" className="h-8 w-8 object-contain shrink-0 pointer-events-none" draggable={false} />
               ) : (
                 <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0">
                   <Globe2 className="h-4 w-4 text-white" />
@@ -27,6 +34,12 @@ export function Footer() {
                 <Truck className="h-3.5 w-3.5 text-primary" />
                 <span className="font-bold tracking-tight">{companyName}</span>
               </div>
+              {secretAdmin.progress > 0 && (
+                <span
+                  className="absolute -bottom-1 left-0 h-0.5 bg-primary/70 rounded-full transition-none"
+                  style={{ width: `${Math.round(secretAdmin.progress * 100)}%` }}
+                />
+              )}
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
               World-class logistics and premium shipment tracking for businesses that demand absolute precision and reliability.

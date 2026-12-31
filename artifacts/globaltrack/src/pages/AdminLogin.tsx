@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { Globe2, Lock, Mail, Eye, EyeOff, Truck } from "lucide-react";
@@ -10,22 +10,35 @@ import { useAuth } from "@/contexts/AuthContext";
 
 export default function AdminLogin() {
   const [, setLocation] = useLocation();
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (isAuthenticated) {
+      setLocation("/admin");
+    }
+  }, [isAuthenticated, setLocation]);
+
   const { mutate: doLogin, isPending } = useAdminLogin({
     mutation: {
       onSuccess: (data: any) => {
         if (data?.token) {
-          login(data.token);
+          login(data.token, data.admin);
+          setLocation("/admin");
+        } else {
+          setError("Login succeeded but no session token was returned. Please try again.");
         }
-        setLocation("/admin");
       },
       onError: (err: any) => {
-        setError(err?.response?.data?.message ?? "Invalid credentials. Please try again.");
+        setError(
+          err?.data?.message ??
+            err?.response?.data?.message ??
+            err?.message ??
+            "Invalid credentials. Please try again."
+        );
       },
     },
   });

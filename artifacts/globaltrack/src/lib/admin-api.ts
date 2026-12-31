@@ -66,6 +66,20 @@ export function isPushSupported(): boolean {
   );
 }
 
+export function isIosDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+export function isStandalonePwa(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches === true ||
+    (window.navigator as any).standalone === true
+  );
+}
+
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
   try {
@@ -87,24 +101,48 @@ export async function getCurrentPushSubscription(): Promise<PushSubscription | n
 
 export async function subscribeAdminPush(): Promise<PushSubscription> {
   if (!isPushSupported()) {
+    if (isIosDevice() && !isStandalonePwa()) {
+      throw new Error(
+        "On iPhone/iPad, tap Share → Add to Home Screen, then open GlobalTrack from your Home Screen and tap Enable Alerts."
+      );
+    }
     throw new Error("Push notifications are not supported on this browser.");
   }
 
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") {
-    throw new Error("Notification permission was denied. Please enable it in your browser settings.");
+  // Must run immediately inside the user click handler for iOS/Safari gesture rules.
+  const currentPermission = Notification.permission;
+  if (currentPermission === "denied") {
+    throw new Error(
+      "Notifications are blocked. Open your browser/phone Settings → Notifications for this site/app and set it to Allow."
+    );
   }
 
-  const reg = (await registerServiceWorker()) ?? (await navigator.serviceWorker.ready);
-  await navigator.serviceWorker.ready;
+  const permission =
+    currentPermission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+  if (permission !== "granted") {
+    throw new Error("Notification permission was not granted. Please tap Allow when prompted.");
+  }
+
+  const reg = await registerServiceWorker();
+  const readyReg =
+    reg && reg.active
+      ? reg
+      : await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<ServiceWorkerRegistration>((_, reject) =>
+            setTimeout(() => reject(new Error("Service worker is still initializing. Please wait 2 seconds and try again.")), 8000)
+          ),
+        ]);
 
   const keyRes = await fetch(`${API_BASE}/push/public-key`);
   if (!keyRes.ok) throw new Error("Could not fetch push notification key.");
   const { publicKey } = (await keyRes.json()) as { publicKey: string };
 
-  let sub = await reg.pushManager.getSubscription();
+  let sub = await readyReg.pushManager.getSubscription();
   if (!sub) {
-    sub = await reg.pushManager.subscribe({
+    sub = await readyReg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey),
     });

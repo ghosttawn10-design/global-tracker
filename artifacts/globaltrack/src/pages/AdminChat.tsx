@@ -20,6 +20,8 @@ import { useToast } from "@/hooks/use-toast";
 import {
   adminFetch,
   isPushSupported,
+  isIosDevice,
+  isStandalonePwa,
   getAdminPushStatus,
   subscribeAdminPush,
   unsubscribeAdminPush,
@@ -349,7 +351,7 @@ export default function AdminChat() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {pushSupported && (
+          {pushSupported ? (
             <>
               <Button
                 type="button"
@@ -383,9 +385,58 @@ export default function AdminChat() {
                 </Button>
               )}
             </>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                toast({
+                  title:
+                    isIosDevice() && !isStandalonePwa()
+                      ? "Add to Home Screen first"
+                      : "Push alerts unavailable",
+                  description:
+                    isIosDevice() && !isStandalonePwa()
+                      ? "On iPhone/iPad, tap Share → Add to Home Screen, then open GlobalTrack from your Home Screen and hold the logo for 5 seconds to open Admin and enable alerts."
+                      : "Your current browser does not support Web Push notifications. Try Chrome, Edge, or Safari (installed PWA).",
+                })
+              }
+              className="gap-1.5 text-xs"
+            >
+              <BellOff className="h-3.5 w-3.5" />
+              Alerts Info
+            </Button>
           )}
         </div>
       </div>
+
+      {!pushSubscribed && (
+        <div className="rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap shrink-0">
+          <div className="text-xs text-foreground/90 flex items-center gap-2 min-w-0">
+            <Bell className="h-4 w-4 text-primary shrink-0" />
+            <span>
+              {pushSupported
+                ? "Turn on push notifications to get instant alerts whenever a customer messages you."
+                : isIosDevice() && !isStandalonePwa()
+                ? "On iPhone/iPad: tap Share → Add to Home Screen, open the app icon, then hold the logo 5s for Admin to turn on push alerts."
+                : "Push notifications are not available in this browser window."}
+            </span>
+          </div>
+          {pushSupported && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleTogglePush}
+              disabled={pushBusy}
+              className="h-7 text-xs shrink-0 gap-1"
+            >
+              {pushBusy && <Loader2 className="h-3 w-3 animate-spin" />}
+              Allow Alerts
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Main Inbox Container */}
       <div className="flex-1 min-h-0 rounded-2xl border border-border bg-card overflow-hidden grid md:grid-cols-[340px_1fr]">

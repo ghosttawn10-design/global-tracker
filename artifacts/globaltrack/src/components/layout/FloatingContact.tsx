@@ -39,8 +39,8 @@ export function FloatingContact() {
     <div
       className={
         placeLeft
-          ? "fixed bottom-6 left-5 z-50 flex flex-col items-start gap-3"
-          : "fixed bottom-6 right-5 z-50 flex flex-col items-end gap-3"
+          ? "fixed bottom-6 left-5 z-[1190] flex flex-col items-start gap-3"
+          : "fixed bottom-6 right-5 z-[1190] flex flex-col items-end gap-3"
       }
     >
       <AnimatePresence>

@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useGetSettings } from "@workspace/api-client-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useSecretAdminAccess } from "@/hooks/use-secret-admin-access";
 
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [location] = useLocation();
+  const secretAdmin = useSecretAdminAccess();
   const { data: settings } = useGetSettings({
     query: { queryKey: ["/api/settings"] },
   });
@@ -23,9 +25,14 @@ export function Navbar() {
     <header className="sticky top-0 z-50 w-full border-b border-white/8 bg-background/80 backdrop-blur-xl">
       <div className="container flex h-16 max-w-screen-xl items-center px-4 md:px-6 mx-auto">
         <div className="flex items-center flex-1">
-          <Link href="/" className="flex items-center gap-2.5 mr-10" aria-label={settings?.companyName || "GlobalTrack"}>
+          <Link
+            href="/"
+            className="relative flex items-center gap-2.5 mr-10"
+            aria-label={settings?.companyName || "GlobalTrack"}
+            {...secretAdmin.bind}
+          >
             {(settings as any)?.logoUrl ? (
-              <img src={(settings as any).logoUrl} alt="" className="h-8 w-8 object-contain shrink-0" />
+              <img src={(settings as any).logoUrl} alt="" className="h-8 w-8 object-contain shrink-0 pointer-events-none" draggable={false} />
             ) : (
               <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0">
                 <Globe2 className="h-4 w-4 text-white" />
@@ -37,6 +44,12 @@ export function Navbar() {
                 {settings?.companyName || "GlobalTrack"}
               </span>
             </div>
+            {secretAdmin.progress > 0 && (
+              <span
+                className="absolute -bottom-1 left-0 h-0.5 bg-primary/70 rounded-full transition-none"
+                style={{ width: `${Math.round(secretAdmin.progress * 100)}%` }}
+              />
+            )}
           </Link>
 
           <nav className="hidden md:flex items-center gap-1">

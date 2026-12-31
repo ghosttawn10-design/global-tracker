@@ -166,7 +166,7 @@ export function TrackingLiveChat({ trackingNumber }: { trackingNumber: string })
     .find((m) => m.senderType === "support");
 
   return (
-    <div className="fixed bottom-6 right-5 z-50 flex flex-col items-end gap-3">
+    <div className="fixed bottom-6 right-5 z-[1200] flex flex-col items-end gap-3">
       {/* Chat Panel */}
       <AnimatePresence>
         {open && (

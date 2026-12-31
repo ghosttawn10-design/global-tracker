@@ -208,7 +208,7 @@ function TrackingMap({ routePoints, progressPercent, isStopped = false }: {
   }, [progressPercent, routePoints, isStopped]);
 
   return (
-    <div className="relative w-full h-72 md:h-96 rounded-xl overflow-hidden border border-border">
+    <div className="relative isolate z-0 w-full h-72 md:h-96 rounded-xl overflow-hidden border border-border">
       <div ref={mapRef} className="gtl-map w-full h-full" />
       <style>{`
         .dark .gtl-map .leaflet-tile-pane {
@@ -596,7 +596,7 @@ export default function Track() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setLightboxPhoto(null)}
-              className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+              className="fixed inset-0 z-[1300] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
             >
               <button
                 type="button"
