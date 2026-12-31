@@ -67,6 +67,7 @@ function computeAutonomousProgress(
 }
 
 function computeEffectiveStatus(storedStatus: string, progress: number): string {
+  if (storedStatus === "stopped") return "stopped";
   if (progress >= 100) return "delivered";
   if (storedStatus === "delayed") return "delayed";
   if (progress < 10) return "pending";
@@ -111,12 +112,14 @@ router.get("/:trackingNumber", async (req, res): Promise<void> => {
 
   const now = new Date();
   const eta = parseEstimatedDelivery(shipment.estimatedDelivery);
-  const progress = computeAutonomousProgress(
-    shipment.progressPercent ?? 0,
-    shipment.updatedAt,
-    eta,
-    now,
-  );
+  const progress = shipment.currentStatus === "stopped"
+    ? clamp(shipment.progressPercent ?? 0, 0, 100)
+    : computeAutonomousProgress(
+        shipment.progressPercent ?? 0,
+        shipment.updatedAt,
+        eta,
+        now,
+      );
   const status = computeEffectiveStatus(shipment.currentStatus, progress);
   const interpolated = interpolateLocation(routePoints, progress);
 

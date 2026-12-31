@@ -11,6 +11,7 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: "bg-orange-500/20 text-orange-400 border-orange-500/30",
   delivered: "bg-green-500/20 text-green-400 border-green-500/30",
   delayed: "bg-red-500/20 text-red-400 border-red-500/30",
+  stopped: "bg-slate-500/20 text-slate-400 border-slate-500/30",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -19,6 +20,7 @@ const STATUS_LABELS: Record<string, string> = {
   out_for_delivery: "Out for Delivery",
   delivered: "Delivered",
   delayed: "Delayed",
+  stopped: "Stopped",
 };
 
 export default function AdminDashboard() {

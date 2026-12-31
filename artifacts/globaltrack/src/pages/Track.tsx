@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
-import { Search, Package, MapPin, Clock, CheckCircle2, Circle, Truck, AlertCircle, ArrowRight, Weight, Ruler, Box, Calendar, Navigation } from "lucide-react";
+import { Search, Package, MapPin, Clock, CheckCircle2, Circle, Truck, AlertCircle, PauseCircle, ArrowRight, Weight, Ruler, Box, Calendar, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ const statusColors: Record<string, string> = {
   out_for_delivery: "bg-orange-500/15 text-orange-500 border-orange-500/25",
   delivered: "bg-primary/15 text-primary border-primary/25",
   delayed: "bg-red-500/15 text-red-500 border-red-500/25",
+  stopped: "bg-slate-500/15 text-slate-500 border-slate-500/25",
 };
 
 const statusLabels: Record<string, string> = {
@@ -22,6 +23,7 @@ const statusLabels: Record<string, string> = {
   out_for_delivery: "Out for Delivery",
   delivered: "Delivered",
   delayed: "Delayed",
+  stopped: "Stopped",
 };
 
 const statusIcons: Record<string, React.ReactNode> = {
@@ -30,6 +32,7 @@ const statusIcons: Record<string, React.ReactNode> = {
   out_for_delivery: <ArrowRight className="h-4 w-4" />,
   delivered: <CheckCircle2 className="h-4 w-4" />,
   delayed: <AlertCircle className="h-4 w-4" />,
+  stopped: <PauseCircle className="h-4 w-4" />,
 };
 
 function interpolateAlongRoute(
@@ -55,9 +58,10 @@ function interpolateAlongRoute(
   };
 }
 
-function TrackingMap({ routePoints, progressPercent }: {
+function TrackingMap({ routePoints, progressPercent, isStopped = false }: {
   routePoints: Array<{ lat: number; lng: number; label?: string }>;
   progressPercent: number;
+  isStopped?: boolean;
 }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
@@ -121,8 +125,8 @@ function TrackingMap({ routePoints, progressPercent }: {
         map.fitBounds(bounds, { padding: [40, 40] });
       }
 
-      const pulsingIcon = L.divIcon({
-        html: `<div class="gtl-marker">
+      const markerIcon = L.divIcon({
+        html: `<div class="gtl-marker${isStopped ? " gtl-stopped" : ""}">
           <div class="gtl-ring"></div>
           <div class="gtl-dot"></div>
         </div>`,
@@ -131,8 +135,8 @@ function TrackingMap({ routePoints, progressPercent }: {
         iconAnchor: [14, 14],
       });
 
-      const marker = L.marker([targetPos.lat, targetPos.lng], { icon: pulsingIcon }).addTo(map);
-      marker.bindTooltip("Current Location", { permanent: false, direction: "top" });
+      const marker = L.marker([targetPos.lat, targetPos.lng], { icon: markerIcon }).addTo(map);
+      marker.bindTooltip(isStopped ? "Current Location (Stopped)" : "Current Location", { permanent: false, direction: "top" });
 
       mapInstanceRef.current = map;
       markerRef.current = marker;
@@ -152,9 +156,34 @@ function TrackingMap({ routePoints, progressPercent }: {
   }, []);
 
   useEffect(() => {
+    if (!markerRef.current) return;
+    import("leaflet").then((L) => {
+      if (!markerRef.current) return;
+      const icon = L.divIcon({
+        html: `<div class="gtl-marker${isStopped ? " gtl-stopped" : ""}">
+          <div class="gtl-ring"></div>
+          <div class="gtl-dot"></div>
+        </div>`,
+        className: "",
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+      markerRef.current.setIcon(icon);
+      markerRef.current.setTooltipContent(isStopped ? "Current Location (Stopped)" : "Current Location");
+    });
+  }, [isStopped]);
+
+  useEffect(() => {
     if (!markerRef.current || routePoints.length === 0) return;
     const progress = Math.max(0, Math.min(1, progressPercent / 100));
     const target = interpolateAlongRoute(routePoints, progress);
+
+    if (isStopped) {
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      currentPosRef.current = target;
+      markerRef.current.setLatLng([target.lat, target.lng]);
+      return;
+    }
 
     const smoothMove = () => {
       const cur = currentPosRef.current;
@@ -175,7 +204,7 @@ function TrackingMap({ routePoints, progressPercent }: {
     };
     if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     animFrameRef.current = requestAnimationFrame(smoothMove);
-  }, [progressPercent, routePoints]);
+  }, [progressPercent, routePoints, isStopped]);
 
   return (
     <div className="relative w-full h-72 md:h-96 rounded-xl overflow-hidden border border-border">
@@ -201,6 +230,14 @@ function TrackingMap({ routePoints, progressPercent }: {
           position: absolute; top: 7px; left: 7px; width: 14px; height: 14px;
           border-radius: 50%; background: hsl(158, 60%, 48%); border: 2.5px solid #0f172a;
           box-shadow: 0 0 10px rgba(52, 211, 153, 0.6);
+        }
+        .gtl-stopped .gtl-ring {
+          animation: none;
+          opacity: 0;
+        }
+        .gtl-stopped .gtl-dot {
+          background: #64748b;
+          box-shadow: none;
         }
         @keyframes gtl-pulse {
           0% { transform: scale(0.5); opacity: 0.9; }
@@ -386,11 +423,12 @@ export default function Track() {
                   <TrackingMap
                     routePoints={routePoints}
                     progressPercent={shipment.progressPercent}
+                    isStopped={shipment.currentStatus === "stopped"}
                   />
                   <div className="flex gap-6 mt-3 text-xs text-muted-foreground">
                     <div className="flex items-center gap-1.5">
-                      <div className="w-2.5 h-2.5 rounded-full bg-primary" />
-                      <span>Current Position</span>
+                      <div className={`w-2.5 h-2.5 rounded-full ${shipment.currentStatus === "stopped" ? "bg-slate-500" : "bg-primary"}`} />
+                      <span>{shipment.currentStatus === "stopped" ? "Current Position (Stopped)" : "Current Position"}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <div className="w-7 h-0 border-t-2 border-dashed border-primary/40" />

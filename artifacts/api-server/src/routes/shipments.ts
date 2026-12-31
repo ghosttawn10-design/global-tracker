@@ -85,6 +85,8 @@ function computeAutonomousProgress(
 }
 
 function computeEffectiveStatus(storedStatus: string, progress: number): string {
+  // Preserve explicit stopped state permanently (even at 100% progress).
+  if (storedStatus === "stopped") return "stopped";
   if (progress >= 100) return "delivered";
   // Preserve explicit delayed state unless delivered.
   if (storedStatus === "delayed") return "delayed";
@@ -96,7 +98,10 @@ function computeEffectiveStatus(storedStatus: string, progress: number): string 
 function applySmartFields(s: typeof shipmentsTable.$inferSelect) {
   const now = new Date();
   const eta = parseEstimatedDelivery(s.estimatedDelivery);
-  const progress = computeAutonomousProgress(s.progressPercent ?? 0, s.updatedAt, eta, now);
+  const isStopped = s.currentStatus === "stopped";
+  const progress = isStopped
+    ? clamp(s.progressPercent ?? 0, 0, 100)
+    : computeAutonomousProgress(s.progressPercent ?? 0, s.updatedAt, eta, now);
   const status = computeEffectiveStatus(s.currentStatus, progress);
   const routePoints = parseRoutePoints(s.routePoints);
   const interpolated = interpolateLocation(routePoints, progress);
@@ -233,7 +238,18 @@ router.put("/:id", async (req, res): Promise<void> => {
         ? Number(nextData.progressPercent)
         : undefined;
 
-  if (incomingStatus === "delivered") {
+  if (incomingStatus === "stopped") {
+    // Snapshot live autonomous position if caller transitioned to stopped without specifying progress.
+    if (prevShipment[0].currentStatus !== "stopped" && incomingProgress == null) {
+      const live = applySmartFields(prevShipment[0]);
+      nextData.progressPercent = live.progressPercent;
+      if (nextData.currentLocation == null) nextData.currentLocation = live.currentLocation;
+      if (nextData.currentLat == null && live.currentLat != null) nextData.currentLat = live.currentLat;
+      if (nextData.currentLng == null && live.currentLng != null) nextData.currentLng = live.currentLng;
+    } else if (incomingProgress != null && Number.isFinite(incomingProgress)) {
+      nextData.progressPercent = clamp(Math.round(incomingProgress), 0, 100);
+    }
+  } else if (incomingStatus === "delivered") {
     nextData.progressPercent = 100;
   } else if (incomingProgress != null && Number.isFinite(incomingProgress) && incomingProgress >= 100) {
     nextData.progressPercent = 100;
@@ -258,15 +274,16 @@ router.put("/:id", async (req, res): Promise<void> => {
       out_for_delivery: "Package is out for delivery",
       delivered: "Package has been delivered",
       delayed: "Shipment has been delayed",
+      stopped: "Shipment has been stopped and is currently held in place",
     };
 
     await db.insert(trackingEventsTable).values({
       shipmentId: params.data.id,
       status: body.data.currentStatus,
       description: statusDescriptions[body.data.currentStatus] ?? `Status updated to ${body.data.currentStatus}`,
-      location: body.data.currentLocation ?? updated.currentLocation,
-      lat: body.data.currentLat ?? undefined,
-      lng: body.data.currentLng ?? undefined,
+      location: (typeof nextData.currentLocation === "string" ? nextData.currentLocation : undefined) ?? updated.currentLocation,
+      lat: (typeof nextData.currentLat === "number" ? nextData.currentLat : undefined),
+      lng: (typeof nextData.currentLng === "number" ? nextData.currentLng : undefined),
       timestamp: new Date(),
     });
   }

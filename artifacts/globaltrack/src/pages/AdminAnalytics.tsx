@@ -10,6 +10,7 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: "#f97316",
   delivered: "#22c55e",
   delayed: "#ef4444",
+  stopped: "#64748b",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -18,6 +19,7 @@ const STATUS_LABELS: Record<string, string> = {
   out_for_delivery: "Out for Delivery",
   delivered: "Delivered",
   delayed: "Delayed",
+  stopped: "Stopped",
 };
 
 const configuredApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();

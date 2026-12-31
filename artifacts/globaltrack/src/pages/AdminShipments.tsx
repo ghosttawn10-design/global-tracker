@@ -16,6 +16,7 @@ const STATUS_OPTIONS = [
   { value: "out_for_delivery", label: "Out for Delivery" },
   { value: "delivered", label: "Delivered" },
   { value: "delayed", label: "Delayed" },
+  { value: "stopped", label: "Stopped" },
 ];
 
 const STATUS_COLORS: Record<string, string> = {
@@ -24,6 +25,7 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: "bg-orange-500/15 text-orange-500 border-orange-500/25",
   delivered: "bg-primary/15 text-primary border-primary/25",
   delayed: "bg-red-500/15 text-red-500 border-red-500/25",
+  stopped: "bg-slate-500/15 text-slate-500 border-slate-500/25",
 };
 
 interface NominatimResult {
@@ -405,6 +407,11 @@ function ShipmentFormModal({ initial, onSave, trigger }: {
                     ))}
                   </SelectContent>
                 </Select>
+                {form.currentStatus === "stopped" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Package stays immobile at its current position until status is changed.
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label>Package Type</Label>
