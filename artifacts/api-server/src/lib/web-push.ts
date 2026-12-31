@@ -1,4 +1,4 @@
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { eq } from "drizzle-orm";
 import { db, appConfigTable, pushSubscriptionsTable } from "@workspace/db";
 import { ensureExtendedSchema } from "./ensure-schema";
