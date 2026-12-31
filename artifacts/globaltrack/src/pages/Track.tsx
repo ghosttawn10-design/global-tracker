@@ -62,7 +62,6 @@ function TrackingMap({ routePoints, progressPercent }: {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markerRef = useRef<any>(null);
-  const tileLayerRef = useRef<any>(null);
   const animFrameRef = useRef<number | null>(null);
   const currentPosRef = useRef({ lat: 0, lng: 0 });
 
@@ -84,18 +83,14 @@ function TrackingMap({ routePoints, progressPercent }: {
         zoom: routePoints.length > 2 ? 3 : 5,
         zoomControl: true,
         scrollWheelZoom: false,
-        attributionControl: false,
+        attributionControl: true,
       });
+      map.attributionControl.setPrefix(false);
 
-      const isDark = document.documentElement.classList.contains("dark");
-      const tiles = isDark
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-      const tileLayer = L.tileLayer(tiles, {
-        subdomains: "abcd",
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
       }).addTo(map);
-      tileLayerRef.current = tileLayer;
 
       if (routePoints.length >= 2) {
         const latlngs = routePoints.map((p) => [p.lat, p.lng] as [number, number]);
@@ -157,35 +152,6 @@ function TrackingMap({ routePoints, progressPercent }: {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!mapInstanceRef.current || !tileLayerRef.current) return;
-
-    const updateTiles = () => {
-      import("leaflet").then((L) => {
-        const map = mapInstanceRef.current;
-        if (!map) return;
-        const isDark = document.documentElement.classList.contains("dark");
-        const tiles = isDark
-          ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-
-        if (tileLayerRef.current && tileLayerRef.current._url === tiles) return;
-        if (tileLayerRef.current) {
-          map.removeLayer(tileLayerRef.current);
-          tileLayerRef.current = null;
-        }
-
-        tileLayerRef.current = L.tileLayer(tiles, { subdomains: "abcd", maxZoom: 19 }).addTo(map);
-      });
-    };
-
-    updateTiles();
-    const obs = new MutationObserver(() => updateTiles());
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
-
-  useEffect(() => {
     if (!markerRef.current || routePoints.length === 0) return;
     const progress = Math.max(0, Math.min(1, progressPercent / 100));
     const target = interpolateAlongRoute(routePoints, progress);
@@ -213,8 +179,18 @@ function TrackingMap({ routePoints, progressPercent }: {
 
   return (
     <div className="relative w-full h-72 md:h-96 rounded-xl overflow-hidden border border-border">
-      <div ref={mapRef} className="w-full h-full" />
+      <div ref={mapRef} className="gtl-map w-full h-full" />
       <style>{`
+        .dark .gtl-map .leaflet-tile-pane {
+          filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }
+        .dark .gtl-map .leaflet-control-attribution {
+          background: rgba(15, 23, 42, 0.75);
+          color: #cbd5e1;
+        }
+        .dark .gtl-map .leaflet-control-attribution a {
+          color: #6ee7b7;
+        }
         .gtl-marker { position: relative; width: 28px; height: 28px; }
         .gtl-ring {
           position: absolute; top: 0; left: 0; width: 28px; height: 28px;
