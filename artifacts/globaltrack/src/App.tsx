@@ -13,6 +13,7 @@ import Contact from "@/pages/Contact";
 import AdminLogin from "@/pages/AdminLogin";
 import AdminDashboard from "@/pages/AdminDashboard";
 import AdminShipments from "@/pages/AdminShipments";
+import AdminChat from "@/pages/AdminChat";
 import AdminAnalytics from "@/pages/AdminAnalytics";
 import AdminContacts from "@/pages/AdminContacts";
 import AdminTestimonials from "@/pages/AdminTestimonials";
@@ -64,6 +65,7 @@ function Router() {
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/admin" component={() => <ProtectedAdminRoute><AdminDashboard /></ProtectedAdminRoute>} />
       <Route path="/admin/shipments" component={() => <ProtectedAdminRoute><AdminShipments /></ProtectedAdminRoute>} />
+      <Route path="/admin/chat" component={() => <ProtectedAdminRoute><AdminChat /></ProtectedAdminRoute>} />
       <Route path="/admin/analytics" component={() => <ProtectedAdminRoute><AdminAnalytics /></ProtectedAdminRoute>} />
       <Route path="/admin/contacts" component={() => <ProtectedAdminRoute><AdminContacts /></ProtectedAdminRoute>} />
       <Route path="/admin/testimonials" component={() => <ProtectedAdminRoute><AdminTestimonials /></ProtectedAdminRoute>} />

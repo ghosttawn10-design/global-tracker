@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, X } from "lucide-react";
+import { useLocation } from "wouter";
 import { useGetSettings } from "@workspace/api-client-react";
 
 function WhatsAppIcon() {
@@ -21,6 +22,7 @@ function TelegramIcon() {
 
 export function FloatingContact() {
   const [isOpen, setIsOpen] = useState(false);
+  const [location] = useLocation();
   const { data: settings } = useGetSettings({
     query: { queryKey: ["/api/settings"] },
   });
@@ -28,13 +30,15 @@ export function FloatingContact() {
   const hasWhatsApp = settings?.whatsappEnabled && settings?.whatsappNumber;
   const hasTelegram = settings?.telegramEnabled && settings?.telegramLink;
   const avoidTawk = Boolean((settings as any)?.tawktoEnabled);
+  const avoidTrackingChat = location.startsWith("/track");
+  const placeLeft = avoidTawk || avoidTrackingChat;
 
   if (!hasWhatsApp && !hasTelegram) return null;
 
   return (
     <div
       className={
-        avoidTawk
+        placeLeft
           ? "fixed bottom-6 left-5 z-50 flex flex-col items-start gap-3"
           : "fixed bottom-6 right-5 z-50 flex flex-col items-end gap-3"
       }

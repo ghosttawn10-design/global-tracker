@@ -8,6 +8,8 @@ import testimonialsRouter from "./testimonials";
 import settingsRouter from "./settings";
 import adminRouter from "./admin";
 import storageRouter from "./storage";
+import chatRouter from "./chat";
+import pushRouter from "./push";
 
 const router: IRouter = Router();
 
@@ -19,6 +21,8 @@ router.use("/contacts", contactsRouter);
 router.use("/testimonials", testimonialsRouter);
 router.use("/settings", settingsRouter);
 router.use("/admin", adminRouter);
+router.use("/chat", chatRouter);
+router.use("/push", pushRouter);
 router.use(storageRouter);
 
 export default router;

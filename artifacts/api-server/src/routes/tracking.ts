@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db, shipmentsTable, trackingEventsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { TrackShipmentParams } from "@workspace/api-zod";
+import { ensureExtendedSchema } from "../lib/ensure-schema";
+import { parseAndRewritePackagePhotos } from "../lib/rewrite-storage-url";
 
 const router = Router();
 
@@ -76,6 +78,7 @@ function computeEffectiveStatus(storedStatus: string, progress: number): string 
 }
 
 router.get("/:trackingNumber", async (req, res): Promise<void> => {
+  await ensureExtendedSchema();
   const params = TrackShipmentParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid tracking number" });
@@ -123,9 +126,12 @@ router.get("/:trackingNumber", async (req, res): Promise<void> => {
   const status = computeEffectiveStatus(shipment.currentStatus, progress);
   const interpolated = interpolateLocation(routePoints, progress);
 
+  const packagePhotos = parseAndRewritePackagePhotos(shipment.packagePhotos, req);
+
   res.json({
     ...shipment,
     routePoints,
+    packagePhotos,
     progressPercent: Math.round(progress),
     currentStatus: status,
     currentLat: interpolated.currentLat ?? shipment.currentLat ?? undefined,

@@ -1,12 +1,14 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Globe2, LayoutDashboard, Truck, BarChart3, MessageSquare, Star, Settings, LogOut, Sun, Moon, Sparkles } from "lucide-react";
+import { Globe2, LayoutDashboard, Truck, BarChart3, MessageSquare, MessageCircle, Star, Settings, LogOut, Sun, Moon, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdminLogout } from "@workspace/api-client-react";
+import { adminFetch } from "@/lib/admin-api";
 
 const navItems = [
   { href: "/admin", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/admin/shipments", icon: Truck, label: "Shipments" },
+  { href: "/admin/chat", icon: MessageCircle, label: "Chat" },
   { href: "/admin/analytics", icon: BarChart3, label: "Analytics" },
   { href: "/admin/contacts", icon: MessageSquare, label: "Contacts" },
   { href: "/admin/testimonials", icon: Star, label: "Testimonials" },
@@ -22,9 +24,34 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { logout } = useAuth();
   const [themeMode, setThemeModeState] = useState<"dark" | "light" | "smart">("smart");
+  const [chatUnread, setChatUnread] = useState(0);
   const { mutate: doLogout } = useAdminLogout({
     mutation: { onSuccess: () => logout() },
   });
+
+  useEffect(() => {
+    let active = true;
+    const loadUnread = async () => {
+      try {
+        const res = await adminFetch("/chat/admin/unread-count");
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { unreadCount?: number };
+        if (active) setChatUnread(Number(data.unreadCount ?? 0));
+      } catch {
+        // ignore
+      }
+    };
+    loadUnread();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") loadUnread();
+    }, 10000);
+    window.addEventListener("gt-chat-unread-updated", loadUnread);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+      window.removeEventListener("gt-chat-unread-updated", loadUnread);
+    };
+  }, []);
 
   useEffect(() => {
     const read = () => {
@@ -94,7 +121,16 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                 }`}
               >
                 <item.icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : ""}`} />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.href === "/admin/chat" && chatUnread > 0 && (
+                  <span
+                    className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                      active ? "bg-white text-primary" : "bg-red-500 text-white"
+                    }`}
+                  >
+                    {chatUnread > 99 ? "99+" : chatUnread}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -160,21 +196,28 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 
         {/* Mobile Bottom Nav */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-card/95 backdrop-blur-xl border-t border-border/60">
-          <div className="grid grid-cols-6 h-16">
+          <div className="grid grid-cols-7 h-16">
             {navItems.map((item) => {
               const active = isActive(location, item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 transition-colors ${
                     active ? "text-primary" : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <item.icon className={`h-5 w-5 ${active ? "text-primary" : ""}`} />
-                  <span className="text-[9px] font-medium">{item.label}</span>
+                  <div className="relative">
+                    <item.icon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
+                    {item.href === "/admin/chat" && chatUnread > 0 && (
+                      <span className="absolute -top-1.5 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full bg-red-500 text-white text-[8px] font-bold flex items-center justify-center">
+                        {chatUnread > 9 ? "9+" : chatUnread}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[8px] font-medium truncate max-w-full px-0.5">{item.label}</span>
                   {active && (
-                    <div className="absolute bottom-0 w-8 h-0.5 bg-primary rounded-t-full" />
+                    <div className="absolute bottom-0 w-7 h-0.5 bg-primary rounded-t-full" />
                   )}
                 </Link>
               );

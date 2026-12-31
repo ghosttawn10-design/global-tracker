@@ -43,6 +43,7 @@ export const TrackShipmentResponse = zod.object({
   "label": zod.string().optional(),
   "timestamp": zod.string().optional()
 })).optional(),
+  "packagePhotos": zod.array(zod.string()).optional(),
   "events": zod.array(zod.object({
   "id": zod.number(),
   "status": zod.string(),
@@ -90,6 +91,7 @@ export const ListShipmentsResponse = zod.object({
   "currentLat": zod.number().optional(),
   "currentLng": zod.number().optional(),
   "routePoints": zod.string().optional(),
+  "packagePhotos": zod.string().optional(),
   "progressPercent": zod.number(),
   "createdAt": zod.string(),
   "updatedAt": zod.string()
@@ -124,6 +126,7 @@ export const CreateShipmentBody = zod.object({
   "currentLat": zod.number().optional(),
   "currentLng": zod.number().optional(),
   "routePoints": zod.string().optional(),
+  "packagePhotos": zod.string().optional(),
   "progressPercent": zod.number().default(createShipmentBodyProgressPercentDefault)
 })
 
@@ -154,6 +157,7 @@ export const GetShipmentResponse = zod.object({
   "currentLat": zod.number().optional(),
   "currentLng": zod.number().optional(),
   "routePoints": zod.string().optional(),
+  "packagePhotos": zod.string().optional(),
   "progressPercent": zod.number(),
   "createdAt": zod.string(),
   "updatedAt": zod.string()
@@ -184,6 +188,7 @@ export const UpdateShipmentBody = zod.object({
   "currentLat": zod.number().optional(),
   "currentLng": zod.number().optional(),
   "routePoints": zod.string().optional(),
+  "packagePhotos": zod.string().optional(),
   "progressPercent": zod.number().optional()
 })
 
@@ -206,6 +211,7 @@ export const UpdateShipmentResponse = zod.object({
   "currentLat": zod.number().optional(),
   "currentLng": zod.number().optional(),
   "routePoints": zod.string().optional(),
+  "packagePhotos": zod.string().optional(),
   "progressPercent": zod.number(),
   "createdAt": zod.string(),
   "updatedAt": zod.string()

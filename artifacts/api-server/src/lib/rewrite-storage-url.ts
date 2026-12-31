@@ -56,3 +56,28 @@ export function rewriteSettingsStorageUrls<
     heroImages: rewriteHeroImages(settings.heroImages, req) ?? settings.heroImages,
   };
 }
+
+export function parseAndRewritePackagePhotos(
+  packagePhotos: string | null | undefined,
+  req: Request,
+): string[] {
+  if (!packagePhotos) return [];
+  try {
+    const parsed = JSON.parse(packagePhotos);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+      .map((u) => rewriteStorageUrl(u, req) ?? u);
+  } catch {
+    return [];
+  }
+}
+
+export function rewritePackagePhotosJson(
+  packagePhotos: string | null | undefined,
+  req: Request,
+): string | undefined {
+  if (!packagePhotos) return undefined;
+  const photos = parseAndRewritePackagePhotos(packagePhotos, req);
+  return JSON.stringify(photos);
+}

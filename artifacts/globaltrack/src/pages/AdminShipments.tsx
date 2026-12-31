@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Plus, Search, Edit2, Trash2, Eye, MapPin, ChevronDown, ChevronUp, X, Loader2, Copy } from "lucide-react";
+import { Plus, Search, Edit2, Trash2, Eye, MapPin, ChevronDown, ChevronUp, X, Loader2, Copy, MessageCircle, Upload, Image as ImageIcon } from "lucide-react";
+import { Link } from "wouter";
+import { uploadStorageFile } from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,6 +178,7 @@ const defaultForm = {
   description: "",
   progressPercent: 0,
   routePoints: "",
+  packagePhotos: "[]",
   currentLat: undefined as number | undefined,
   currentLng: undefined as number | undefined,
 };
@@ -239,10 +242,51 @@ function ShipmentFormModal({ initial, onSave, trigger }: {
     return [];
   });
   const [showRouteEditor, setShowRouteEditor] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const packagePhotoList: string[] = (() => {
+    try {
+      const parsed = JSON.parse(form.packagePhotos || "[]");
+      return Array.isArray(parsed)
+        ? parsed.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+        : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  const handlePhotoUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setPhotoUploading(true);
+    setPhotoError(null);
+    try {
+      const uploaded: string[] = [];
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith("image/")) continue;
+        const url = await uploadStorageFile(file);
+        uploaded.push(url);
+      }
+      if (uploaded.length > 0) {
+        set("packagePhotos", JSON.stringify([...packagePhotoList, ...uploaded]));
+      }
+    } catch {
+      setPhotoError("Failed to upload photo. Max size is 5MB per image.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const removePackagePhoto = (idx: number) => {
+    const next = packagePhotoList.filter((_, i) => i !== idx);
+    set("packagePhotos", JSON.stringify(next));
+  };
 
   useEffect(() => {
     if (open) {
       setForm(initial ?? defaultForm);
+      setPhotoError(null);
       if (initial?.routePoints) {
         try { setRoutePoints(JSON.parse(initial.routePoints)); } catch { setRoutePoints([]); }
       } else {
@@ -470,6 +514,65 @@ function ShipmentFormModal({ initial, onSave, trigger }: {
                   <span>100% (Delivered)</span>
                 </div>
               </div>
+
+              <div className="space-y-2.5 col-span-2 pt-2 border-t border-border/60">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <Label className="flex items-center gap-1.5">
+                      <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                      Package Photos (Optional)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Upload photos of the package shown on the public tracking page.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={photoUploading}
+                    onClick={() => photoInputRef.current?.click()}
+                    className="gap-1.5 text-xs shrink-0"
+                  >
+                    {photoUploading ? (
+                      <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading...</>
+                    ) : (
+                      <><Upload className="h-3.5 w-3.5" /> Add Photos</>
+                    )}
+                  </Button>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      handlePhotoUpload(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+                {photoError && (
+                  <p className="text-xs text-destructive">{photoError}</p>
+                )}
+                {packagePhotoList.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    {packagePhotoList.map((url, idx) => (
+                      <div key={`${url}-${idx}`} className="relative group aspect-square rounded-lg overflow-hidden border border-border bg-muted/30">
+                        <img src={url} alt={`Package ${idx + 1}`} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => removePackagePhoto(idx)}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                          aria-label="Remove photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -646,6 +749,11 @@ export default function AdminShipments() {
                     <td className="px-4 py-3 text-muted-foreground text-xs hidden lg:table-cell">{formatEstimatedDelivery(ship.estimatedDelivery)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
+                        <Link href={`/admin/chat?number=${encodeURIComponent(ship.trackingNumber)}`}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-primary" title="Chat about this shipment">
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          </Button>
+                        </Link>
                         <a href={`/track?number=${ship.trackingNumber}`} target="_blank" rel="noopener noreferrer">
                           <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-primary" title="Preview">
                             <Eye className="h-3.5 w-3.5" />

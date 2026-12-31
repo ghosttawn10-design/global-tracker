@@ -74,4 +74,12 @@ setInterval(applyTheme, 5 * 60 * 1000);
 window.addEventListener("visibilitychange", applyTheme);
 window.addEventListener("gt-theme-mode", applyTheme);
 
+if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+      // ignore SW registration failure in unsupported environments
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(<App />);

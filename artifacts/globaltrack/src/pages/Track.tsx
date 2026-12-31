@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
-import { Search, Package, MapPin, Clock, CheckCircle2, Circle, Truck, AlertCircle, PauseCircle, ArrowRight, Weight, Ruler, Box, Calendar, Navigation } from "lucide-react";
+import { Search, Package, MapPin, Clock, CheckCircle2, Circle, Truck, AlertCircle, PauseCircle, ArrowRight, Weight, Ruler, Box, Calendar, Navigation, Image as ImageIcon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useTrackShipment, getTrackShipmentQueryKey } from "@workspace/api-client-react";
+import { TrackingLiveChat } from "@/components/TrackingLiveChat";
 import "leaflet/dist/leaflet.css";
 
 const statusColors: Record<string, string> = {
@@ -260,6 +261,7 @@ export default function Track() {
   const [searchParams] = useState(() => new URLSearchParams(window.location.search));
   const [trackingNumber, setTrackingNumber] = useState(searchParams.get("number") ?? "");
   const [activeTracking, setActiveTracking] = useState(searchParams.get("number") ?? "");
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
   const { data: shipment, isLoading, isError } = useTrackShipment(activeTracking, {
     query: {
@@ -281,6 +283,25 @@ export default function Track() {
   const routePoints = (shipment?.routePoints
     ? (typeof shipment.routePoints === "string" ? JSON.parse(shipment.routePoints) : shipment.routePoints)
     : []) as Array<{ lat: number; lng: number; label?: string }>;
+
+  const packagePhotos = (() => {
+    const raw = (shipment as any)?.packagePhotos;
+    if (!raw) return [] as string[];
+    if (Array.isArray(raw)) {
+      return raw.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+    }
+    if (typeof raw === "string") {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+        }
+      } catch {
+        return [] as string[];
+      }
+    }
+    return [] as string[];
+  })();
 
   return (
     <div className="min-h-screen bg-background">
@@ -532,9 +553,74 @@ export default function Track() {
                   </div>
                 </div>
               </div>
+
+              {/* Package Photos Gallery */}
+              {packagePhotos.length > 0 && (
+                <div className="rounded-2xl border bg-card p-5 md:p-6">
+                  <h3 className="font-semibold mb-4 flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4 text-primary" />
+                    Package Photos
+                    <span className="text-xs font-normal text-muted-foreground">
+                      ({packagePhotos.length})
+                    </span>
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {packagePhotos.map((photoUrl, idx) => (
+                      <button
+                        key={`${photoUrl}-${idx}`}
+                        type="button"
+                        onClick={() => setLightboxPhoto(photoUrl)}
+                        className="group relative aspect-square rounded-xl overflow-hidden border border-border bg-muted/30 focus:outline-none focus:ring-2 focus:ring-primary"
+                      >
+                        <img
+                          src={photoUrl}
+                          alt={`Package photo ${idx + 1}`}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
         )}
+
+        {/* Photo Lightbox */}
+        <AnimatePresence>
+          {lightboxPhoto && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setLightboxPhoto(null)}
+              className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <button
+                type="button"
+                onClick={() => setLightboxPhoto(null)}
+                className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+                aria-label="Close photo"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <motion.img
+                initial={{ scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.92, opacity: 0 }}
+                src={lightboxPhoto}
+                alt="Package preview"
+                onClick={(e) => e.stopPropagation()}
+                className="max-w-full max-h-[85vh] rounded-2xl object-contain shadow-2xl"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Built-in Live Chat tied to the active tracking number */}
+        {shipment && <TrackingLiveChat trackingNumber={shipment.trackingNumber} />}
 
         {!isLoading && !isError && !shipment && !activeTracking && (
           <div className="text-center py-20">

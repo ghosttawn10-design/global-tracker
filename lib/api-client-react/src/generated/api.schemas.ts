@@ -47,6 +47,7 @@ export interface TrackingResult {
   currentLat?: number;
   currentLng?: number;
   routePoints?: RoutePoint[];
+  packagePhotos?: string[];
   events: TrackingEvent[];
   progressPercent: number;
   createdAt: string;
@@ -72,6 +73,7 @@ export interface Shipment {
   currentLat?: number;
   currentLng?: number;
   routePoints?: string;
+  packagePhotos?: string;
   progressPercent: number;
   createdAt: string;
   updatedAt: string;
@@ -101,6 +103,7 @@ export interface CreateShipmentBody {
   currentLat?: number;
   currentLng?: number;
   routePoints?: string;
+  packagePhotos?: string;
   progressPercent?: number;
 }
 
@@ -121,6 +124,7 @@ export interface UpdateShipmentBody {
   currentLat?: number;
   currentLng?: number;
   routePoints?: string;
+  packagePhotos?: string;
   progressPercent?: number;
 }
 

@@ -3,6 +3,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
 import { eq, sql } from "drizzle-orm";
 import { db, fileBlobsTable } from "@workspace/db";
+import { getApiBase } from "../lib/rewrite-storage-url";
 
 const router: IRouter = Router();
 
@@ -12,10 +13,6 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024,
   },
 });
-
-function getApiBase(req: Request): string {
-  return `${req.protocol}://${req.get("host")}/api`;
-}
 
 async function ensureFileBlobsTable(): Promise<void> {
   await db.execute(sql`

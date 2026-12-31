@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db, shipmentsTable, trackingEventsTable } from "@workspace/db";
 import { eq, desc, count, sql } from "drizzle-orm";
 import { ListShipmentsQueryParams, CreateShipmentBody, UpdateShipmentBody, UpdateShipmentParams, GetShipmentParams, DeleteShipmentParams } from "@workspace/api-zod";
+import { ensureExtendedSchema } from "../lib/ensure-schema";
+import { rewritePackagePhotosJson } from "../lib/rewrite-storage-url";
 
 const router = Router();
 
@@ -125,16 +127,43 @@ function generateTrackingNumber(): string {
   return result;
 }
 
-function formatShipment(s: typeof shipmentsTable.$inferSelect) {
+function normalizePackagePhotosInput(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) {
+    const clean = value.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+    return JSON.stringify(clean);
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return JSON.stringify([]);
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        const clean = parsed.filter((u): u is string => typeof u === "string" && u.trim().length > 0);
+        return JSON.stringify(clean);
+      }
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function formatShipment(s: typeof shipmentsTable.$inferSelect, req?: import("express").Request) {
   const effective = applySmartFields(s);
+  const packagePhotos = req
+    ? rewritePackagePhotosJson(s.packagePhotos, req) ?? s.packagePhotos ?? undefined
+    : s.packagePhotos ?? undefined;
   return {
     ...effective,
+    packagePhotos,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
   };
 }
 
 router.get("/", async (req, res): Promise<void> => {
+  await ensureExtendedSchema();
   const query = ListShipmentsQueryParams.safeParse(req.query);
   const page = query.success ? (query.data.page ?? 1) : 1;
   const limit = query.success ? (query.data.limit ?? 20) : 20;
@@ -146,7 +175,7 @@ router.get("/", async (req, res): Promise<void> => {
   ]);
 
   res.json({
-    shipments: shipments.map(formatShipment),
+    shipments: shipments.map((s) => formatShipment(s, req)),
     total: totalResult[0]?.count ?? 0,
     page,
     limit,
@@ -154,6 +183,7 @@ router.get("/", async (req, res): Promise<void> => {
 });
 
 router.post("/", async (req, res): Promise<void> => {
+  await ensureExtendedSchema();
   const body = CreateShipmentBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "validation_error", message: body.error.message });
@@ -161,11 +191,13 @@ router.post("/", async (req, res): Promise<void> => {
   }
 
   const trackingNumber = generateTrackingNumber();
+  const packagePhotos = normalizePackagePhotosInput(body.data.packagePhotos ?? req.body?.packagePhotos);
 
   const [shipment] = await db
     .insert(shipmentsTable)
     .values({
       ...body.data,
+      packagePhotos: packagePhotos ?? body.data.packagePhotos,
       trackingNumber,
       updatedAt: new Date(),
     })
@@ -184,10 +216,11 @@ router.post("/", async (req, res): Promise<void> => {
     timestamp: new Date(),
   });
 
-  res.status(201).json(formatShipment(shipment));
+  res.status(201).json(formatShipment(shipment, req));
 });
 
 router.get("/:id", async (req, res): Promise<void> => {
+  await ensureExtendedSchema();
   const params = GetShipmentParams.safeParse({ id: Number(req.params.id) });
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -205,10 +238,11 @@ router.get("/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(formatShipment(shipment));
+  res.json(formatShipment(shipment, req));
 });
 
 router.put("/:id", async (req, res): Promise<void> => {
+  await ensureExtendedSchema();
   const params = UpdateShipmentParams.safeParse({ id: Number(req.params.id) });
   const body = UpdateShipmentBody.safeParse(req.body);
 
@@ -229,6 +263,10 @@ router.put("/:id", async (req, res): Promise<void> => {
   }
 
   const nextData: Record<string, unknown> = { ...body.data };
+  const normalizedPhotos = normalizePackagePhotosInput(body.data.packagePhotos ?? req.body?.packagePhotos);
+  if (normalizedPhotos !== undefined) {
+    nextData.packagePhotos = normalizedPhotos;
+  }
 
   const incomingStatus = typeof nextData.currentStatus === "string" ? nextData.currentStatus : undefined;
   const incomingProgress =
@@ -288,7 +326,7 @@ router.put("/:id", async (req, res): Promise<void> => {
     });
   }
 
-  res.json(formatShipment(updated));
+  res.json(formatShipment(updated, req));
 });
 
 router.delete("/:id", async (req, res): Promise<void> => {

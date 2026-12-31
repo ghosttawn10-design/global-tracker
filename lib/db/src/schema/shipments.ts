@@ -21,6 +21,7 @@ export const shipmentsTable = pgTable("shipments", {
   currentLat: real("current_lat"),
   currentLng: real("current_lng"),
   routePoints: text("route_points"),
+  packagePhotos: text("package_photos"),
   progressPercent: integer("progress_percent").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

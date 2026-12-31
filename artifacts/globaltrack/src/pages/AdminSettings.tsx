@@ -1,6 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Save, CheckCircle2, Building, MessageSquare, Share2, Mail, Server, Image, Upload, X, Shield, FileText, Cookie, KeyRound, Eye, EyeOff, Clock } from "lucide-react";
+import { Save, CheckCircle2, Building, MessageSquare, Share2, Mail, Server, Image, Upload, X, Shield, FileText, Cookie, KeyRound, Eye, EyeOff, Clock, Bell, BellOff, BellRing, Smartphone, Loader2 } from "lucide-react";
+import {
+  isPushSupported,
+  getAdminPushStatus,
+  subscribeAdminPush,
+  unsubscribeAdminPush,
+  sendTestAdminPush,
+} from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -213,6 +220,59 @@ export default function AdminSettings() {
   const [credSaving, setCredSaving] = useState(false);
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
+  const pushSupported = isPushSupported();
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushSubCount, setPushSubCount] = useState(0);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    if (!pushSupported) return;
+    getAdminPushStatus()
+      .then((s) => {
+        setPushSubscribed(s.currentSubscribed);
+        setPushSubCount(s.subscriptionCount);
+      })
+      .catch(() => {});
+  }, [pushSupported]);
+
+  const handleTogglePush = async () => {
+    setPushBusy(true);
+    try {
+      if (pushSubscribed) {
+        await unsubscribeAdminPush();
+        toast({ title: "Push notifications disabled on this device" });
+      } else {
+        await subscribeAdminPush();
+        toast({ title: "Push notifications enabled", description: "You'll get notified when customers reply in live chat." });
+      }
+      const s = await getAdminPushStatus();
+      setPushSubscribed(s.currentSubscribed);
+      setPushSubCount(s.subscriptionCount);
+    } catch (err: any) {
+      toast({
+        title: "Notification error",
+        description: err?.message ?? "Please allow notifications in your browser settings.",
+        variant: "destructive",
+      });
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleTestPush = async () => {
+    setPushBusy(true);
+    try {
+      const res = await sendTestAdminPush();
+      toast({
+        title: res.sent > 0 ? "Test notification sent" : "No subscribed devices",
+        description: res.sent > 0 ? `Sent to ${res.sent} device(s).` : "Enable notifications first.",
+      });
+    } catch {
+      toast({ title: "Test failed", variant: "destructive" });
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const [form, setForm] = useState({
     companyName: "",
@@ -786,6 +846,62 @@ export default function AdminSettings() {
           )}
         </Button>
       </div>
+
+      <SettingsSection icon={Bell} title="Live Chat Push Notifications (PWA)" delay={0.18}>
+        <p className="text-xs text-muted-foreground">
+          Receive real-time push alerts on your phone or computer whenever a customer sends a live chat message for any tracking code. Built-in VAPID keys are managed automatically.
+        </p>
+
+        {pushSupported ? (
+          <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-border bg-muted/20 p-4">
+            <div>
+              <p className="text-sm font-medium flex items-center gap-2">
+                {pushSubscribed ? (
+                  <><BellRing className="h-4 w-4 text-primary" /> Alerts enabled on this device</>
+                ) : (
+                  <><BellOff className="h-4 w-4 text-muted-foreground" /> Alerts off on this device</>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {pushSubCount} device{pushSubCount === 1 ? "" : "s"} currently subscribed.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {pushSubscribed && (
+                <Button type="button" variant="outline" size="sm" onClick={handleTestPush} disabled={pushBusy}>
+                  Send Test
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant={pushSubscribed ? "outline" : "default"}
+                size="sm"
+                onClick={handleTogglePush}
+                disabled={pushBusy}
+                className="gap-1.5"
+              >
+                {pushBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {pushSubscribed ? "Disable" : "Enable Notifications"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-yellow-500/25 bg-yellow-500/10 p-3 text-xs text-yellow-600 dark:text-yellow-400">
+            This browser does not support Web Push directly. On iPhone/iPad, install this app to your Home Screen first (Safari → Share → Add to Home Screen), then open it from the Home Screen to enable alerts.
+          </div>
+        )}
+
+        <div className="rounded-xl border border-border/60 bg-muted/10 p-3.5 flex items-start gap-3">
+          <Smartphone className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+          <div className="text-xs text-muted-foreground space-y-1">
+            <p className="font-medium text-foreground">Install as App (PWA)</p>
+            <p>
+              <strong>iPhone (Safari):</strong> Tap Share → <em>Add to Home Screen</em>.{" "}
+              <strong>Android (Chrome):</strong> Tap Menu → <em>Install app</em> / <em>Add to Home screen</em>.
+            </p>
+          </div>
+        </div>
+      </SettingsSection>
 
       <SettingsSection icon={KeyRound} title="Admin Credentials" delay={0.2}>
         <div className="rounded-lg bg-yellow-500/10 border border-yellow-500/20 p-3 text-xs text-yellow-600 dark:text-yellow-400">

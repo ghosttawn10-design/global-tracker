@@ -110,6 +110,7 @@ async function buildAll() {
       "oracledb",
       "mongodb-client-encryption",
       "nodemailer",
+      "web-push",
       "handlebars",
       "knex",
       "typeorm",
